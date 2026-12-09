@@ -11,10 +11,10 @@ path = "src/main.rs"
 [features]
 default = ["tunnel", "waf", "php-embed", "wasm"]
 tunnel = []
-waf = ["waf-adapter/waf"]
-wasm = ["origin-adapter/wasm"]
-php-embed = ["origin-adapter/php-embed"]
-postgres = ["waf-adapter/postgres"]
+waf = ["unysrv-waf-adapter/waf"]
+wasm = ["unysrv-origin-adapter/wasm"]
+php-embed = ["unysrv-origin-adapter/php-embed"]
+postgres = ["unysrv-waf-adapter/postgres"]
 admin-ui = []
 local-listener = []
 
@@ -22,11 +22,11 @@ local-listener = []
 anyhow.workspace = true
 arc-swap.workspace = true
 clap.workspace = true
-edge-ingress = { path = "../edge-ingress" }
+unysrv-edge-ingress = { path = "../edge-ingress" }
 http.workspace = true
-origin-adapter = { path = "../origin-adapter" }
+unysrv-origin-adapter = { path = "../origin-adapter" }
 tokio.workspace = true
 tower.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-waf-adapter = { path = "../waf-adapter" }
+unysrv-waf-adapter = { path = "../waf-adapter" }

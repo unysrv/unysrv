@@ -12,13 +12,13 @@ use std::task::{Context, Poll};
 
 use anyhow::Result;
 use bytes::Bytes;
-use edge_ingress::{BoxHttpBody, full_body};
+use unysrv_edge_ingress::{BoxHttpBody, full_body};
 use http::{Request, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use tower::{Layer, Service};
 
 #[cfg(feature = "waf")]
-use edge_ingress::RealClientIp;
+use unysrv_edge_ingress::RealClientIp;
 #[cfg(feature = "waf")]
 use http::header::{CONTENT_TYPE, LOCATION};
 #[cfg(feature = "waf")]

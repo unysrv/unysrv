@@ -12,11 +12,11 @@ use std::task::{Context, Poll};
 use anyhow::Result;
 use arc_swap::ArcSwap;
 use clap::Parser;
-use edge_ingress::BoxHttpBody;
 use http::{Request, Response};
-use origin_adapter::{OriginRuntime, OriginService, UnysrvConfig};
 use tower::{Layer, Service};
-use waf_adapter::{WafBypass, WafLayer, WafService, init_waf_engine};
+use unysrv_edge_ingress::BoxHttpBody;
+use unysrv_origin_adapter::{OriginRuntime, OriginService, UnysrvConfig};
+use unysrv_waf_adapter::{WafBypass, WafLayer, WafService, init_waf_engine};
 
 #[derive(Parser, Debug)]
 #[command(name = "unysrv", version, about = "Unified, Secure and Optimized Edge-to-App Server")]
@@ -28,6 +28,10 @@ struct Cli {
     /// Validate configuration and print capability audit, then exit
     #[arg(long)]
     check: bool,
+
+    /// Start an ephemeral Cloudflare Quick Tunnel (*.trycloudflare.com)
+    #[arg(long)]
+    quick: bool,
 }
 
 type InnerPipeline = WafService<OriginService>;
@@ -87,7 +91,7 @@ async fn main() -> Result<()> {
         .init();
 
     let cli = Cli::parse();
-    let config = if cli.config.exists() {
+    let mut config = if cli.config.exists() {
         UnysrvConfig::load(&cli.config)?
     } else {
         tracing::warn!(
@@ -96,6 +100,11 @@ async fn main() -> Result<()> {
         );
         UnysrvConfig::default()
     };
+
+    if cli.quick {
+        config.tunnel.enabled = true;
+        config.tunnel.quick = true;
+    }
 
     let audit = config.audit_capabilities();
     tracing::info!(
@@ -167,7 +176,7 @@ async fn main() -> Result<()> {
     #[cfg(feature = "tunnel")]
     if config.tunnel.enabled {
         tracing::info!("starting unysrv in Cloudflare Tunnel mode (zero open inbound ports)");
-        return edge_ingress::run_tunnel(&config.tunnel, pipeline, shutdown).await;
+        return unysrv_edge_ingress::run_tunnel(&config.tunnel, pipeline, shutdown).await;
     }
 
     #[cfg(feature = "local-listener")]

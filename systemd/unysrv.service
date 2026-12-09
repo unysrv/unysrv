@@ -1,0 +1,22 @@
+[Unit]
+Description=unysrv — Unified, Secure and Optimized Edge-to-App Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/unysrv --config /etc/unysrv/unysrv.toml
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3s
+LimitNOFILE=65536
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/unysrv /var/log/unysrv
+
+[Install]
+WantedBy=multi-user.target

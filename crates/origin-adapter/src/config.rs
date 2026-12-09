@@ -3,9 +3,9 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use edge_ingress::TunnelConfig;
+use unysrv_edge_ingress::TunnelConfig;
 use serde::{Deserialize, Serialize};
-use waf_adapter::WafConfig;
+use unysrv_waf_adapter::WafConfig;
 
 /// Top-level `unysrv.toml` configuration.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -141,12 +141,11 @@ impl UnysrvConfig {
     }
 
     /// Resolves the matching `(VhostConfig, RouteConfig)` for a `(host, path)` pair.
+    ///
+    /// Supports exact domain match, `*.example.com` wildcard subdomains, and `"*"` catch-all.
     pub fn match_route(&self, host: &str, path: &str) -> Option<(&VhostConfig, &RouteConfig)> {
         let host_clean = host.split(':').next().unwrap_or("").to_ascii_lowercase();
-        let vhost = self
-            .vhosts
-            .iter()
-            .find(|v| v.domain.to_ascii_lowercase() == host_clean)?;
+        let vhost = self.vhosts.iter().find(|v| domain_matches(&v.domain, &host_clean))?;
 
         let route = vhost
             .routes
@@ -163,6 +162,19 @@ impl UnysrvConfig {
             None => false,
         }
     }
+}
+
+/// Matches exact hostnames, `*.example.com` wildcard subdomains, or `"*"` catch-all.
+pub fn domain_matches(pattern: &str, host: &str) -> bool {
+    let pat = pattern.to_ascii_lowercase();
+    if pat == "*" {
+        return true;
+    }
+    if let Some(apex) = pat.strip_prefix("*.") {
+        let suffix = &pat[1..]; // ".example.com"
+        return host.ends_with(suffix) && host != apex;
+    }
+    pat == host
 }
 
 /// Matches exact paths or trailing-wildcard prefixes like `/wp-content/*` or `/*`.
@@ -229,5 +241,13 @@ root = "/var/www/wp"
         assert!(!audit.needs_wasm);
         assert!(cfg.should_bypass_waf("shop.example.com", "/wp-content/logo.png"));
         assert!(!cfg.should_bypass_waf("shop.example.com", "/index.php"));
+    }
+
+    #[test]
+    fn wildcard_domain_matching_works_for_quick_tunnels() {
+        assert!(domain_matches("*", "random-words.trycloudflare.com"));
+        assert!(domain_matches("*.trycloudflare.com", "abc-123.trycloudflare.com"));
+        assert!(!domain_matches("*.trycloudflare.com", "trycloudflare.com"));
+        assert!(domain_matches("shop.example.com", "shop.example.com"));
     }
 }

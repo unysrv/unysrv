@@ -17,7 +17,7 @@ use std::task::{Context, Poll};
 
 use anyhow::Result;
 use bytes::Bytes;
-use edge_ingress::{BoxHttpBody, RealClientIp, full_body};
+use unysrv_edge_ingress::{BoxHttpBody, RealClientIp, full_body};
 use http::{Request, Response, StatusCode};
 use tower::Service;
 use veloserve::cache::CacheManager;
@@ -198,7 +198,7 @@ impl Service<Request<BoxHttpBody>> for OriginService {
                         .root
                         .as_deref()
                         .unwrap_or_else(|| Path::new("/var/www/html"));
-                    let script = safe_join(root, &path).unwrap_or_else(|| root.join("index.php"));
+                    let script = resolve_php_script(root, &path);
                     let remote_addr = req
                         .extensions()
                         .get::<RealClientIp>()
@@ -231,6 +231,17 @@ fn status_response(status: StatusCode, msg: impl Into<Bytes>) -> Result<Response
     let mut resp = Response::new(full_body(msg.into()));
     *resp.status_mut() = status;
     Ok(resp)
+}
+
+/// Resolves a PHP script under `root`, falling back to `index.php` for clean permalinks.
+fn resolve_php_script(root: &Path, url_path: &str) -> PathBuf {
+    if let Some(candidate) = safe_join(root, url_path)
+        && candidate.extension().is_some_and(|ext| ext == "php")
+        && candidate.is_file()
+    {
+        return candidate;
+    }
+    root.join("index.php")
 }
 
 /// Safely joins a URL path onto `root`, rejecting `..` traversal components.

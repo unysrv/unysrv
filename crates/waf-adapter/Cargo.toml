@@ -1,5 +1,5 @@
 [package]
-name = "waf-adapter"
+name = "unysrv-waf-adapter"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,7 +12,7 @@ postgres = []
 [dependencies]
 anyhow.workspace = true
 bytes.workspace = true
-edge-ingress = { path = "../edge-ingress" }
+unysrv-edge-ingress = { path = "../edge-ingress" }
 futures-util.workspace = true
 http.workspace = true
 http-body-util.workspace = true

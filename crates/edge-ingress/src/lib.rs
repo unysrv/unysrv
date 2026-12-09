@@ -39,6 +39,9 @@ pub struct TunnelConfig {
     /// Whether outbound tunnel ingress is enabled.
     #[serde(default = "default_true")]
     pub enabled: bool,
+    /// Ephemeral Cloudflare Quick Tunnel (`*.trycloudflare.com`) without credentials.
+    #[serde(default)]
+    pub quick: bool,
     /// Cloudflare Tunnel token (`--token` / `TUNNEL_TOKEN`).
     pub token: Option<String>,
     /// Path to `cloudflared`-compatible JSON credentials file.
@@ -221,7 +224,14 @@ where
     S::Future: Send + 'static,
     F: Future<Output = ()> + Send + 'static,
 {
-    let tunnel = if let Some(ref token) = config.token {
+    let tunnel = if config.quick {
+        let quick = libcfd::create_quick_tunnel(&Default::default())
+            .await
+            .map_err(|e| anyhow!("failed to create quick tunnel: {e}"))?;
+        tracing::info!(hostname = %quick.hostname, "quick tunnel created");
+        println!("Quick tunnel ready: https://{}", quick.hostname);
+        Tunnel::quick(quick)
+    } else if let Some(ref token) = config.token {
         let named = NamedTunnel::from_token(token)
             .map_err(|e| anyhow!("invalid tunnel token: {e}"))?;
         tracing::info!(

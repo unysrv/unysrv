@@ -4,7 +4,7 @@ use std::net::IpAddr;
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use edge_ingress::{BoxHttpBody, RealClientIp, full_body};
+use unysrv_edge_ingress::{BoxHttpBody, RealClientIp, full_body};
 use http::header::{HeaderName, HeaderValue};
 use http::{Request, Response, StatusCode};
 use http_body_util::BodyExt;
