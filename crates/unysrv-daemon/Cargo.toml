@@ -16,7 +16,7 @@ wasm = ["unysrv-origin-adapter/wasm"]
 php-embed = ["unysrv-origin-adapter/php-embed"]
 postgres = ["unysrv-waf-adapter/postgres"]
 admin-ui = []
-local-listener = []
+local-listener = ["dep:hyper", "dep:hyper-util", "dep:http-body-util", "dep:bytes"]
 
 [dependencies]
 anyhow.workspace = true
@@ -30,3 +30,8 @@ tower.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 unysrv-waf-adapter = { path = "../waf-adapter" }
+
+bytes = { workspace = true, optional = true }
+http-body-util = { workspace = true, optional = true }
+hyper = { workspace = true, optional = true }
+hyper-util = { workspace = true, optional = true }

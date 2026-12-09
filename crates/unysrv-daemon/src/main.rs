@@ -181,12 +181,60 @@ async fn main() -> Result<()> {
 
     #[cfg(feature = "local-listener")]
     if config.local_listener.enabled {
-        let _ = pipeline;
-        tracing::info!(
-            listen = config.local_listener.listen.as_deref().unwrap_or("127.0.0.1:8080"),
-            "local-listener enabled; waiting for shutdown"
-        );
-        shutdown.await;
+        let addr_str = config
+            .local_listener
+            .listen
+            .as_deref()
+            .unwrap_or("127.0.0.1:8080");
+        let addr: std::net::SocketAddr = addr_str.parse()?;
+        if !addr.ip().is_loopback() {
+            anyhow::bail!(
+                "local-listener address must be loopback (e.g. 127.0.0.1:8080), got {addr}"
+            );
+        }
+        let listener = tokio::net::TcpListener::bind(addr).await?;
+        tracing::info!(%addr, "local-listener active (loopback only)");
+
+        tokio::pin!(shutdown);
+        loop {
+            tokio::select! {
+                _ = &mut shutdown => break,
+                accepted = listener.accept() => {
+                    let (stream, peer) = match accepted {
+                        Ok(v) => v,
+                        Err(err) => {
+                            tracing::warn!("local-listener accept error: {err}");
+                            continue;
+                        }
+                    };
+                    let svc = pipeline.clone();
+                    tokio::spawn(async move {
+                        use http_body_util::BodyExt;
+                        use hyper::server::conn::http1;
+                        use hyper::service::service_fn;
+                        use hyper_util::rt::TokioIo;
+                        use unysrv_edge_ingress::RealClientIp;
+
+                        let io = TokioIo::new(stream);
+                        let hyper_svc = service_fn(move |req: hyper::Request<hyper::body::Incoming>| {
+                            let mut pipe = svc.clone();
+                            async move {
+                                let (parts, body) = req.into_parts();
+                                let boxed = body
+                                    .map_err(|e| std::io::Error::other(e.to_string()))
+                                    .boxed_unsync();
+                                let mut mapped = Request::from_parts(parts, boxed);
+                                mapped.extensions_mut().insert(RealClientIp(peer.ip()));
+                                pipe.call(mapped).await
+                            }
+                        });
+                        if let Err(err) = http1::Builder::new().serve_connection(io, hyper_svc).await {
+                            tracing::debug!("local-listener connection closed: {err}");
+                        }
+                    });
+                }
+            }
+        }
         return Ok(());
     }
 

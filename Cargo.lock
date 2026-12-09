@@ -4531,8 +4531,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arc-swap",
+ "bytes",
  "clap",
  "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "tokio",
  "tower",
  "tracing",
