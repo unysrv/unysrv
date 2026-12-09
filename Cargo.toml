@@ -1,0 +1,51 @@
+[workspace]
+members = [
+    "crates/edge-ingress",
+    "crates/waf-adapter",
+    "crates/origin-adapter",
+    "crates/unysrv-daemon",
+]
+exclude = ["upstream"]
+default-members = ["crates/unysrv-daemon"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/unysrv/unysrv"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["compat", "io"] }
+futures-util = "0.3"
+http = "1"
+hyper = { version = "1.1", features = ["full"] }
+hyper-util = { version = "0.1", features = ["full"] }
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
+bytes = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+libcfd = "0.3.0"
+libloading = "0.8"
+arc-swap = "1"
+wasmtime = { version = "48.0.11", default-features = false, features = ["cranelift", "runtime", "std"] }
+uuid = { version = "1", features = ["v4"] }
+
+[patch.crates-io]
+string_cache = { path = "upstream/prx-waf/vendor/string_cache" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

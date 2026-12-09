@@ -1,0 +1,29 @@
+[package]
+name = "origin-adapter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+php-embed = ["dep:libloading"]
+wasm = ["dep:wasmtime"]
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+edge-ingress = { path = "../edge-ingress" }
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+serde.workspace = true
+tokio.workspace = true
+toml.workspace = true
+tower.workspace = true
+tracing.workspace = true
+veloserve = { path = "../../upstream/veloserve", default-features = false }
+waf-adapter = { path = "../waf-adapter" }
+
+libloading = { workspace = true, optional = true }
+wasmtime = { workspace = true, optional = true }

@@ -1,0 +1,32 @@
+[package]
+name = "unysrv-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "unysrv"
+path = "src/main.rs"
+
+[features]
+default = ["tunnel", "waf", "php-embed", "wasm"]
+tunnel = []
+waf = ["waf-adapter/waf"]
+wasm = ["origin-adapter/wasm"]
+php-embed = ["origin-adapter/php-embed"]
+postgres = ["waf-adapter/postgres"]
+admin-ui = []
+local-listener = []
+
+[dependencies]
+anyhow.workspace = true
+arc-swap.workspace = true
+clap.workspace = true
+edge-ingress = { path = "../edge-ingress" }
+http.workspace = true
+origin-adapter = { path = "../origin-adapter" }
+tokio.workspace = true
+tower.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+waf-adapter = { path = "../waf-adapter" }

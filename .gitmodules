@@ -1,0 +1,9 @@
+[submodule "upstream/unycfd"]
+	path = upstream/unycfd
+	url = https://github.com/unycfd/unycfd.git
+[submodule "upstream/prx-waf"]
+	path = upstream/prx-waf
+	url = https://github.com/openprx/prx-waf.git
+[submodule "upstream/veloserve"]
+	path = upstream/veloserve
+	url = https://github.com/veloserve/veloserve.git

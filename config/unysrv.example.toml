@@ -1,0 +1,40 @@
+[tunnel]
+enabled = true
+credentials_file = "/etc/unysrv/tunnel.json"
+
+[waf]
+enabled = true
+ruleset = "owasp-crs"
+crowdsec_bouncer_url = "http://127.0.0.1:8080"
+
+[php]
+# Loaded via dlopen ONLY if a route uses handler = "php-embed"
+library_path = "/usr/lib/libphp.so"
+workers = 8
+
+# App 1: WordPress using embedded PHP + tag-aware cache
+[[vhosts]]
+domain = "shop.example.com"
+root = "/var/www/wordpress"
+waf_profile = "wordpress-strict"
+
+  [[vhosts.routes]]
+  path = "/wp-content/*"
+  handler = "static"
+  waf = false                 # Bypass WAF regex inspection on static media
+
+  [[vhosts.routes]]
+  path = "/*"
+  handler = "php-embed"       # Triggers lazy dlopen of libphp.so
+  cache = "wordpress-tags"    # Automatic tag purge on post/product update
+
+# App 2: Node.js / Python / Rust web app over Unix Domain Socket
+[[vhosts]]
+domain = "app.example.com"
+waf_profile = "api-default"
+
+  [[vhosts.routes]]
+  path = "/*"
+  handler = "unix-proxy"
+  socket = "/run/unysrv/my-app.sock"
+  websockets = true

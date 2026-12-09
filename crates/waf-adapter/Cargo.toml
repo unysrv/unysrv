@@ -1,0 +1,27 @@
+[package]
+name = "waf-adapter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+waf = ["dep:waf-engine", "dep:waf-common", "dep:waf-storage", "dep:uuid"]
+postgres = []
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+edge-ingress = { path = "../edge-ingress" }
+futures-util.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+serde.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tracing.workspace = true
+
+uuid = { workspace = true, optional = true }
+waf-common = { path = "../../upstream/prx-waf/crates/waf-common", optional = true }
+waf-engine = { path = "../../upstream/prx-waf/crates/waf-engine", optional = true }
+waf-storage = { path = "../../upstream/prx-waf/crates/waf-storage", features = ["test-support"], optional = true }
