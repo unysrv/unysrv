@@ -376,6 +376,10 @@ mod embed_ffi {
                     let _ = init_tx.send(Err("missing symbol zend_destroy_file_handle".into()));
                     return;
                 };
+                let Ok(zend_eval_string) = lib.get::<unsafe extern "C" fn(*const c_char, *mut c_void, *const c_char) -> c_int>(b"zend_eval_string\0") else {
+                    let _ = init_tx.send(Err("missing symbol zend_eval_string".into()));
+                    return;
+                };
                 let Ok(php_register_variable) = lib.get::<unsafe extern "C" fn(*const c_char, *const c_char, *mut c_void)>(b"php_register_variable\0") else {
                     let _ = init_tx.send(Err("missing symbol php_register_variable".into()));
                     return;
@@ -454,6 +458,9 @@ mod embed_ffi {
 
                         // sg is already resolved from sapi_globals.into_raw().into_raw()
                         (*sg).request_info.request_method = method_c.as_ptr();
+                        (*sg).request_info.query_string = query_c.as_ptr() as *mut c_char;
+                        (*sg).request_info.request_uri = uri_c.as_ptr() as *mut c_char;
+                        (*sg).request_info.path_translated = script_c.as_ptr() as *mut c_char;
                         (*sg).request_info.content_type = ct_c.as_ptr();
                         (*sg).request_info.content_length = ACTIVE_REQ.get().unwrap().lock().unwrap().post_body.len() as i64;
                         (*sg).request_info.cookie_data = cookie_c
@@ -467,9 +474,6 @@ mod embed_ffi {
                             return Err("php_request_startup failed".into());
                         }
 
-                        (*sg).request_info.request_uri = uri_c.as_ptr() as *mut c_char;
-                        (*sg).request_info.query_string = query_c.as_ptr() as *mut c_char;
-                        (*sg).request_info.path_translated = script_c.as_ptr() as *mut c_char;
                         (*sg).request_info.headers_only = false;
                         (*sg).request_info.no_headers = false;
                         (*sg).request_info.headers_read = false;
@@ -482,6 +486,15 @@ mod embed_ffi {
                         }
 
                         php_output_start_default();
+
+                        // Ensure $_GET, $_POST, and $_REQUEST are populated in Embed SAPI.
+                        let bootstrap = CString::new(concat!(
+                            "if (isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' && empty($_GET)) { parse_str($_SERVER['QUERY_STRING'], $_GET); }",
+                            "if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && empty($_POST) && stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/x-www-form-urlencoded') !== false) { $raw = file_get_contents('php://input'); if ($raw !== false && $raw !== '') { parse_str($raw, $_POST); } }",
+                            "$_REQUEST = array_merge($_GET ?? [], $_POST ?? [], $_COOKIE ?? []);"
+                        )).unwrap();
+                        let bootstrap_name = CString::new("unysrv_bootstrap").unwrap();
+                        zend_eval_string(bootstrap.as_ptr(), ptr::null_mut(), bootstrap_name.as_ptr());
 
                         let mut fh = std::mem::zeroed::<ZendFileHandle>();
                         zend_stream_init_filename(&mut fh, script_c.as_ptr());
