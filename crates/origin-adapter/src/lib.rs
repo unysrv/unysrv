@@ -164,19 +164,7 @@ impl Service<Request<BoxHttpBody>> for OriginService {
                     let Some(target) = safe_join(root, &path) else {
                         return status_response(StatusCode::FORBIDDEN, "403 Forbidden\n");
                     };
-                    match runtime.static_handler.serve(&target).await {
-                        Ok(resp) => {
-                            let (parts, body) = resp.into_parts();
-                            use http_body_util::BodyExt;
-                            let bytes = body
-                                .collect()
-                                .await
-                                .map(|c| c.to_bytes())
-                                .unwrap_or_default();
-                            Ok(Response::from_parts(parts, full_body(bytes)))
-                        }
-                        Err(_) => status_response(StatusCode::NOT_FOUND, "404 Not Found\n"),
-                    }
+                    serve_static_file(&runtime.static_handler, &target).await
                 }
                 "unix-proxy" => {
                     let Some(ref socket) = route.socket else {
@@ -198,6 +186,12 @@ impl Service<Request<BoxHttpBody>> for OriginService {
                         .root
                         .as_deref()
                         .unwrap_or_else(|| Path::new("/var/www/html"));
+                    if let Some(candidate) = safe_join(root, &path)
+                        && candidate.is_file()
+                        && candidate.extension().is_none_or(|ext| ext != "php")
+                    {
+                        return serve_static_file(&runtime.static_handler, &candidate).await;
+                    }
                     let script = resolve_php_script(root, &path);
                     let remote_addr = req
                         .extensions()
@@ -227,6 +221,25 @@ impl Service<Request<BoxHttpBody>> for OriginService {
     }
 }
 
+async fn serve_static_file(
+    handler: &StaticFileHandler,
+    target: &Path,
+) -> Result<Response<BoxHttpBody>> {
+    match handler.serve(target).await {
+        Ok(resp) => {
+            let (parts, body) = resp.into_parts();
+            use http_body_util::BodyExt;
+            let bytes = body
+                .collect()
+                .await
+                .map(|c| c.to_bytes())
+                .unwrap_or_default();
+            Ok(Response::from_parts(parts, full_body(bytes)))
+        }
+        Err(_) => status_response(StatusCode::NOT_FOUND, "404 Not Found\n"),
+    }
+}
+
 fn status_response(status: StatusCode, msg: impl Into<Bytes>) -> Result<Response<BoxHttpBody>> {
     let mut resp = Response::new(full_body(msg.into()));
     *resp.status_mut() = status;
@@ -235,11 +248,25 @@ fn status_response(status: StatusCode, msg: impl Into<Bytes>) -> Result<Response
 
 /// Resolves a PHP script under `root`, falling back to `index.php` for clean permalinks.
 fn resolve_php_script(root: &Path, url_path: &str) -> PathBuf {
-    if let Some(candidate) = safe_join(root, url_path)
-        && candidate.extension().is_some_and(|ext| ext == "php")
-        && candidate.is_file()
-    {
-        return candidate;
+    let trimmed = url_path.trim_start_matches('/');
+    let rel = Path::new(trimmed);
+    let safe = !rel.components().any(|c| {
+        matches!(
+            c,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    });
+    if safe {
+        let candidate = root.join(rel);
+        if candidate.is_file() && candidate.extension().is_some_and(|ext| ext == "php") {
+            return candidate;
+        }
+        if candidate.is_dir() {
+            let dir_index = candidate.join("index.php");
+            if dir_index.is_file() {
+                return dir_index;
+            }
+        }
     }
     root.join("index.php")
 }
