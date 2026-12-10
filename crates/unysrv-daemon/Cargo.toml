@@ -10,7 +10,7 @@ path = "src/main.rs"
 
 [features]
 default = ["tunnel", "waf", "php-embed", "wasm"]
-tunnel = []
+tunnel = ["dep:rustls"]
 waf = ["unysrv-waf-adapter/waf"]
 wasm = ["unysrv-origin-adapter/wasm"]
 php-embed = ["unysrv-origin-adapter/php-embed"]
@@ -30,6 +30,8 @@ tower.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 unysrv-waf-adapter = { path = "../waf-adapter" }
+
+rustls = { workspace = true, optional = true }
 
 bytes = { workspace = true, optional = true }
 http-body-util = { workspace = true, optional = true }

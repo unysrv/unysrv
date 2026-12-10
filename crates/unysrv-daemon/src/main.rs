@@ -82,6 +82,11 @@ impl Service<Request<BoxHttpBody>> for HotReloadPipeline {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    #[cfg(feature = "tunnel")]
+    {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+
     let env_filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
     tracing_subscriber::fmt()
