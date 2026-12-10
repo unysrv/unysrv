@@ -13,7 +13,7 @@ use http::header::{HeaderName, HeaderValue};
 use http::{HeaderMap, Request, Response, StatusCode};
 use http_body_util::BodyExt;
 use tokio::io::AsyncWriteExt;
-use unysrv_edge_ingress::{BoxHttpBody, full_body};
+use unysrv_edge_ingress::{BoxHttpBody, IsHttps, full_body};
 
 use crate::config::PhpConfig;
 
@@ -671,6 +671,17 @@ impl LazyPhpRuntime {
             .get(http::header::COOKIE)
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_string());
+        let is_https = parts.extensions.get::<IsHttps>().is_some_and(|v| v.0)
+            || parts
+                .headers
+                .get("x-forwarded-proto")
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|v| v.eq_ignore_ascii_case("https"));
+        let server_port = host
+            .split(':')
+            .nth(1)
+            .unwrap_or(if is_https { "443" } else { "80" })
+            .to_string();
 
         #[cfg(feature = "php-embed")]
         if let Some(ref tx) = self.embed_tx {
@@ -696,8 +707,10 @@ impl LazyPhpRuntime {
                 "SERVER_NAME".into(),
                 host.split(':').next().unwrap_or("localhost").to_string(),
             );
-            server_vars.insert("SERVER_PORT".into(), "443".into());
-            server_vars.insert("HTTPS".into(), "on".into());
+            server_vars.insert("SERVER_PORT".into(), server_port.clone());
+            if is_https {
+                server_vars.insert("HTTPS".into(), "on".into());
+            }
             server_vars.insert("CONTENT_LENGTH".into(), body_bytes.len().to_string());
             server_vars.insert("CONTENT_TYPE".into(), content_type.clone());
             for (k, v) in parts.headers.iter() {
@@ -760,13 +773,16 @@ impl LazyPhpRuntime {
                 .env("REMOTE_ADDR", remote_addr)
                 .env("HTTP_HOST", &host)
                 .env("SERVER_NAME", host.split(':').next().unwrap_or("localhost"))
-                .env("SERVER_PORT", "443")
-                .env("HTTPS", "on")
+                .env("SERVER_PORT", &server_port)
                 .env("CONTENT_LENGTH", body_bytes.len().to_string())
                 .env("CONTENT_TYPE", &content_type)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped());
+
+            if is_https {
+                cmd.env("HTTPS", "on");
+            }
 
             if let Some(ref cookie_val) = cookie {
                 cmd.env("HTTP_COOKIE", cookie_val);

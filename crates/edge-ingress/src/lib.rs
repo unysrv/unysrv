@@ -33,6 +33,10 @@ pub type BoxHttpBody = UnsyncBoxBody<Bytes, std::io::Error>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RealClientIp(pub IpAddr);
 
+/// Whether the client connection arrived over HTTPS (true for Cloudflare Tunnel, false for local HTTP).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IsHttps(pub bool);
+
 /// Configuration for the Cloudflare Tunnel (`unycfd` / `libcfd`) edge ingress.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct TunnelConfig {
@@ -156,6 +160,7 @@ where
             };
 
             http_req.extensions_mut().insert(RealClientIp(real_ip));
+            http_req.extensions_mut().insert(IsHttps(true));
 
             match svc.oneshot(http_req).await {
                 Ok(resp) => {

@@ -213,7 +213,7 @@ async fn main() -> Result<()> {
                         use hyper::server::conn::http1;
                         use hyper::service::service_fn;
                         use hyper_util::rt::TokioIo;
-                        use unysrv_edge_ingress::RealClientIp;
+                        use unysrv_edge_ingress::{IsHttps, RealClientIp};
 
                         let io = TokioIo::new(stream);
                         let hyper_svc = service_fn(move |req: hyper::Request<hyper::body::Incoming>| {
@@ -225,6 +225,7 @@ async fn main() -> Result<()> {
                                     .boxed_unsync();
                                 let mut mapped = Request::from_parts(parts, boxed);
                                 mapped.extensions_mut().insert(RealClientIp(peer.ip()));
+                                mapped.extensions_mut().insert(IsHttps(false));
                                 pipe.call(mapped).await
                             }
                         });
